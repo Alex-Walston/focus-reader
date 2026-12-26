@@ -68,3 +68,9 @@ Focus Reader is a reading aid, not a treatment.
 - Voice: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), from the [timestamped ONNX version](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped) (Apache 2.0). The model was split into smaller files. Its numbers were not changed.
 - Pronunciation: [HeadTTS](https://github.com/met4citizen/HeadTTS) (MIT).
 - Voice engine: [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT).
+
+## License
+
+Focus Reader is free to use, change, and share under the [MIT license](LICENSE).
+
+The voice, pronunciation, and voice engine files were made by others and keep their own licenses: [Kokoro](voice/LICENSE.kokoro), [HeadTTS](voice/english/LICENSE.headtts), and [ONNX Runtime](voice/engine/LICENSE.onnxruntime).

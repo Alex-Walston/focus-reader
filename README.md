@@ -4,6 +4,7 @@ A Chrome add-on that makes long articles easier to read.
 
 - **Focus mode:** shows one short piece at a time, with checkpoints along the way.
 - **Read on the page:** keeps the page as it is and moves a highlight down the text.
+- **Speed read:** flashes one word at a time in the same spot, from 100 to 900 words a minute. This one is silent.
 - **Listen:** reads out loud and lights up each word as it is said.
 
 The voice runs on your own computer. Nothing you read is sent anywhere.
@@ -23,14 +24,16 @@ It needs Chrome 137 or newer.
 | Key | What it does |
 | --- | --- |
 | Option+R (Alt+R) | Open Focus Reader |
-| Space | Listen or pause |
+| Space | Listen, start, or pause |
 | → and ← | Next and back |
+| ↑ and ↓ | Faster and slower (Speed read) |
 | Esc | Close |
 
 ## Good to know
 
 - The Kokoro voice is English only. Other languages use your computer's own voices.
 - The voice uses about 0.7 GB of memory while it's on, and gives it back after 4 quiet minutes.
+- Speed read changes words quickly. If flickering screens bother you, use another mode.
 - PDFs can't be read directly. Copy the text and paste it in instead.
 
 ## The research behind it
@@ -48,6 +51,10 @@ These are studies on tools that make reading easier with dyslexia. Most were don
 - **Special dyslexia fonts.** In one study, letter shapes designed for dyslexia made no difference to speed or accuracy [5]. Focus Reader uses common fonts instead.
 - **Colored overlays.** They made no clear difference to speed or mistakes [3]. The color choices here are just for comfort.
 
+**What has a trade-off**
+
+- **Speed reading.** A large review found that people are unlikely to double or triple their reading speed and still understand as well [7]. Another study found that people understood less when they couldn't look back at earlier words [8]. That's why Speed read shows the whole sentence when you pause, and Back repeats it. These two weren't about dyslexia.
+
 **What isn't proven**
 
 - **Highlighting each word, checkpoints, and showing one piece at a time.** These are design choices to help you keep your place. The studies below don't show whether they work.
@@ -62,6 +69,8 @@ Focus Reader is a reading aid, not a treatment.
 4. Sjoblom, A. M., Eaton, E., & Stagg, S. D. (2016). The effects of letter spacing and coloured overlays on reading speed and accuracy in adult dyslexia. *British Journal of Educational Psychology, 86*(4), 630–639. https://pubmed.ncbi.nlm.nih.gov/27629067/
 5. Galliussi, J., Perondi, L., Chia, G., Gerbino, W., & Bernardis, P. (2020). Inter-letter spacing, inter-word spacing, and font with dyslexia-friendly features: Testing text readability in people with and without dyslexia. *Annals of Dyslexia, 70*(1), 141–152. https://pmc.ncbi.nlm.nih.gov/articles/PMC7188700/
 6. Schneps, M. H., Thomson, J. M., Sonnert, G., Pomplun, M., Chen, C., & Heffner-Wong, A. (2013). Shorter lines facilitate reading in those who struggle. *PLoS ONE, 8*(8). https://doi.org/10.1371/journal.pone.0071161
+7. Rayner, K., Schotter, E. R., Masson, M. E. J., Potter, M. C., & Treiman, R. (2016). So much to read, so little time: How do we read, and can speed reading help? *Psychological Science in the Public Interest, 17*(1), 4–34. https://pubmed.ncbi.nlm.nih.gov/26769745/
+8. Schotter, E. R., Tran, R., & Rayner, K. (2014). Don't believe what you read (only once): Comprehension is supported by regressions during reading. *Psychological Science, 25*(6), 1218–1226. https://pubmed.ncbi.nlm.nih.gov/24747167/
 
 ## Credits
 

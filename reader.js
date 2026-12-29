@@ -19,8 +19,10 @@
     autoNext: true,
     checkIn: true,
     volume: 1,
-    mode: 'focus', // 'focus' = one piece at a time, 'page' = highlight on the page itself
+    mode: 'focus', // 'focus' = one piece at a time, 'page' = highlight on the page itself, 'speed' = one word at a time
     sound: true,
+    wpm: 300, // words a minute when speed reading
+    climb: false, // speed reading gets faster as it goes
   };
   const AMOUNT = { little: 25, medium: 45, more: 90 };
 
@@ -341,7 +343,7 @@
         if (!joined) return;
         const words = wordsFromText(joined);
         const headingLike = words.length <= 10 && !/[.!?:;,]$/.test(joined) && chunks.length > 1;
-        blocks.push(headingLike ? { kind: 'heading', level: 2, text: joined } : { kind: 'p', words });
+        blocks.push(headingLike ? { kind: 'heading', level: 2, text: joined, words } : { kind: 'p', words });
       };
       for (const line of lines) {
         const item = line.match(/^([-•*–]|\d{1,2}[.)])\s+(.*)/);
@@ -693,6 +695,12 @@
     step(0);
   }
 
+  // Keeps your place in the last 200 articles.
+  function savePlaces(places) {
+    const keep = Object.entries(places).sort((a, b) => b[1].when - a[1].when).slice(0, 200);
+    store.set('places', Object.fromEntries(keep));
+  }
+
   // ---------- Small helpers for building the screen ----------
 
   function h(tag, props = {}, ...children) {
@@ -716,6 +724,7 @@
     play: 'M8 5.5v13l11-6.5z',
     page: 'M5 6h14M5 11h14M5 16h9',
     card: 'M4 6h16v12H4zM8 12h8',
+    bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
     sound: 'M4 10v4h3l5 4V6l-5 4zM16 9.5a4 4 0 010 5M18.5 7a8 8 0 010 10',
     quiet: 'M4 10v4h3l5 4V6l-5 4zM16 10l4 4M20 10l-4 4',
     pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
@@ -737,7 +746,7 @@
     *, *::before, *::after { box-sizing: border-box; }
     .look {
       --bg: #fbf4e4; --ink: #26323a; --soft: #59666d; --line: #dfd3b8; --panel: #fffaf0;
-      --sentence: #f8e2ab; --word: #ffc233; --word-ink: #26323a; --go: #1d5a55; --go-ink: #ffffff;
+      --sentence: #f8e2ab; --word: #ffc233; --word-ink: #26323a; --hit: #c22d1a; --go: #1d5a55; --go-ink: #ffffff;
       --font: Verdana, sans-serif; --size: 28px; --letter: .03em; --between: .12em; --leading: 1.75;
       background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); text-align: left;
     }
@@ -751,8 +760,9 @@
       --bg: #e7f0f6; --line: #bfd3df; --panel: #f6fafd; --sentence: #c7dfee; --soft: #4f6370;
     }
     .look[data-theme=dark] {
+      color-scheme: dark;
       --bg: #1b2227; --ink: #e6e1d6; --soft: #a5b0b5; --line: #3a464d; --panel: #252e34;
-      --sentence: #35434b; --word: #e8b03c; --word-ink: #1b2227; --go: #8fd0c6; --go-ink: #14201f;
+      --sentence: #35434b; --word: #e8b03c; --word-ink: #1b2227; --hit: #ff7566; --go: #8fd0c6; --go-ink: #14201f;
     }
     .look[data-font=arial] { --font: Arial, Helvetica, sans-serif; }
     .look[data-font=trebuchet] { --font: "Trebuchet MS", sans-serif; }
@@ -848,8 +858,29 @@
     .bar .gap { width: 1px; height: 28px; background: var(--line); margin: 0 4px; flex: none; }
     .bar output { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
     .bar [hidden] { display: none; }
-    @media (max-width: 820px) { .bar .tool span { display: none; } }
     @media (max-width: 480px) { .bar .gap, .bar .speed { display: none; } .bar .go { min-width: 100px; } }
+
+    .speed-read { --big: min(calc(var(--size) * 2.6), 17vw, 11vh); --spot: 38%; }
+    .speed-read .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 0; font-weight: 700; }
+    .speed-read .track i { flex: 1; margin: 9px 0; }
+    .speed-read header { transition: opacity .2s; }
+    .speed-read.playing header:not(:hover, :focus-within) { opacity: .4; }
+    .words { display: grid; grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1.6fr); width: 100%; max-width: 960px; min-height: 0; margin: 0 auto; outline: none; }
+    .lane { position: relative; grid-row: 2; height: calc(var(--big) * 2.8); border-block: 3px solid var(--line); overflow: hidden; }
+    .lane::before, .lane::after { content: ''; position: absolute; left: var(--spot); width: 4px; height: 17%; margin-left: -2px; background: var(--line); }
+    .lane::before { top: 0; }
+    .lane::after { bottom: 0; }
+    .flash { position: absolute; left: var(--spot); top: 50%; font-size: var(--big); line-height: 1.3; letter-spacing: var(--letter); white-space: pre; }
+    .flash b { color: var(--hit); font-weight: inherit; }
+    .under { grid-row: 3; display: flex; align-items: center; gap: 10px; line-height: 1.3; padding: 8px 20px; color: var(--soft); font-variant-numeric: tabular-nums; }
+    .under output { min-width: 78px; text-align: center; white-space: nowrap; color: var(--ink); }
+    .under button { flex: none; min-width: 44px; min-height: 44px; font-size: 20px; border: 2px solid var(--line); background: var(--panel); }
+    .under button:disabled { opacity: .4; cursor: default; }
+    .whole { grid-row: 4; margin: 0; padding: 14px 20px; overflow-y: auto; font-size: calc(var(--size) * .8); line-height: var(--leading); letter-spacing: var(--letter); word-spacing: var(--between); }
+    .playing .whole { visibility: hidden; }
+    .speed-read .check { justify-content: center; width: fit-content; min-height: 32px; margin: 0 auto 12px; }
+    @media (max-width: 1000px) { .bar .tool span { display: none; } }
+    @media (max-width: 760px) { .quiet span { display: none; } }
 
     @media (max-width: 560px) {
       .quiet span { display: none; }
@@ -891,6 +922,8 @@
     const settingsButton = h('button', { class: 'quiet', 'aria-label': 'Settings', 'aria-expanded': 'false', onclick: () => togglePanel(settingsPanel, settingsButton) }, icon('sliders'), h('span', {}, 'Settings'));
     const closeButton = h('button', { class: 'quiet', 'aria-label': 'Close', onclick: () => close() }, icon('close'), h('span', {}, 'Close'));
     const pageButton = h('button', { class: 'quiet', 'aria-label': 'Read on the page', onclick: () => switchTo('page', settings, doc.pieces[at].start) }, icon('page'), h('span', {}, 'Read on the page'));
+    const speedButton = h('button', { class: 'quiet', 'aria-label': 'Speed read', onclick: () => switchTo('speed', settings, doc.pieces[at].start, source) }, icon('bolt'), h('span', {}, 'Speed read'));
+    speedButton.hidden = view === 'empty';
     pageButton.hidden = location.protocol === 'chrome-extension:' || view === 'empty';
     const track = h('div', { class: 'track' });
     const stage = h('div', { class: 'stage', tabindex: '-1' });
@@ -903,7 +936,7 @@
     const dialog = h(
       'dialog',
       { class: 'look', 'aria-label': 'Focus Reader' },
-      h('header', {}, h('div', { class: 'row' }, where, count, h('div', { class: 'push' }), pageButton, settingsButton, closeButton), track),
+      h('header', {}, h('div', { class: 'row' }, where, count, h('div', { class: 'push' }), speedButton, pageButton, settingsButton, closeButton), track),
       stage,
       h('footer', {}, message, h('div', { class: 'controls' }, backButton, listenButton, nextButton)),
       partsPanel,
@@ -1084,8 +1117,7 @@
       if (!source.place || view === 'empty') return;
       if (view === 'end' || at === 0) delete places[source.place];
       else places[source.place] = { word: doc.pieces[at].start, when: Date.now() };
-      const keep = Object.entries(places).sort((a, b) => b[1].when - a[1].when).slice(0, 200);
-      store.set('places', Object.fromEntries(keep));
+      savePlaces(places);
     }
 
     function pieceAtWord(word) {
@@ -1483,6 +1515,7 @@
       h('button', { class: 'tool speed', 'aria-label': 'Faster', title: 'Faster', onclick: () => change('rate', Math.min(2, +(settings.rate + 0.1).toFixed(1))) }, '+'),
       soundButton,
       h('div', { class: 'gap' }),
+      tool('bolt', 'Speed read', () => switchTo('speed', settings, sentences[at].start)),
       tool('card', 'Focus mode', () => switchTo('focus', settings, sentences[at].start)),
       tool('close', 'Close', () => close(), false)
     );
@@ -1559,8 +1592,7 @@
       if (!source.place) return;
       if (at === 0 || at === sentences.length - 1) delete places[source.place];
       else places[source.place] = { word: sentences[at].start, when: Date.now() };
-      const keep = Object.entries(places).sort((a, b) => b[1].when - a[1].when).slice(0, 200);
-      store.set('places', Object.fromEntries(keep));
+      savePlaces(places);
     }
 
     function show(k, scroll = true) {
@@ -1734,12 +1766,281 @@
     show(first, first > 0);
   }
 
-  async function switchTo(mode, settings, word) {
+  // ---------- Speed reading: one word at a time, always in the same spot ----------
+  // Silent on purpose. One letter in each word is red and never moves, so your eyes can stay still.
+
+  const SLOWEST = 100;
+  const FASTEST = 900;
+  const CLIMB_EVERY = 15000; // with "Speed up as I go", 50 more words a minute this often
+
+  // The words to flash for one sentence. Long joined words are split so each part is easy to catch.
+  function flashWords(line) {
+    return line.said
+      .flatMap((word) => word.split(word.length > 14 ? /(?<=[—–/-])(?=[\p{L}\p{N}])/u : /(?<=—)(?=\S)/u))
+      .filter((word) => word.trim());
+  }
+
+  // Splits a word around the letter your eyes should rest on, a little left of the middle.
+  function aroundFocus(word) {
+    const letters = word.match(/\P{M}\p{M}*/gu) || [word];
+    const real = letters.map((letter) => /[\p{L}\p{N}]/u.test(letter));
+    const count = real.filter(Boolean).length;
+    const into = count < 2 ? 0 : count < 6 ? 1 : count < 10 ? 2 : count < 14 ? 3 : 4;
+    const spot = Math.min(letters.length - 1, Math.max(0, real.indexOf(true)) + into);
+    return [letters.slice(0, spot).join(''), letters[spot], letters.slice(spot + 1).join('')];
+  }
+
+  // How long a word stays, compared with a short plain one.
+  function holdFor(word, endsSentence) {
+    const long = Math.min(0.5, Math.max(0, word.length - 7) * 0.07);
+    return 1 + long + (endsSentence ? 1.2 : /[,;:—.!?…)]["”’]*$/.test(word) ? 0.5 : 0);
+  }
+
+  async function openSpeedRead(source, startWord) {
+    const settings = { ...DEFAULTS, ...(await store.get('settings')) };
+    const places = (await store.get('places')) || {};
+    let total = 0;
+    let holds = 0;
+    const lines = [];
+    for (const { start, ...line } of pageSentences(source)) {
+      const words = flashWords(line);
+      if (!words.length) continue;
+      lines.push({ start, words, before: total });
+      total += words.length;
+      words.forEach((word, i) => { holds += holdFor(word, i === words.length - 1); });
+    }
+    if (total < 5) {
+      await open(source, startWord);
+      return;
+    }
+    const usual = holds / total; // dividing by this keeps "300 wpm" true, pauses included
+
+    let at = 0; // which sentence
+    let w = 0; // which word in it
+    let wpm = settings.wpm;
+    let playing = false;
+    let finished = false;
+    let run = 0; // goes up each time it starts or stops, so old timers are ignored
+    let climbed = 0; // reading time since the last speed-up
+
+    const host = h('div', { 'data-focus-reader': true });
+    const shadow = host.attachShadow({ mode: 'open' });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS_TEXT);
+    shadow.adoptedStyleSheets = [sheet];
+
+    const quiet = (name, label, onclick) => h('button', { class: 'quiet', 'aria-label': label, onclick }, icon(name), h('span', {}, label));
+    const before = h('span');
+    const hit = h('b');
+    const after = h('span');
+    const flash = h('div', { class: 'flash', dir: 'auto' }, before, hit, after);
+    const lane = h('div', { class: 'lane' }, flash);
+    const whole = h('p', { class: 'whole' });
+    const left = h('span');
+    const slower = h('button', { 'aria-label': 'Slower', onclick: () => setSpeed(-50) }, '−');
+    const speed = h('output', {});
+    const faster = h('button', { 'aria-label': 'Faster', onclick: () => setSpeed(50) }, '+');
+    const words = h('div', { class: 'words', tabindex: '-1' }, lane, h('div', { class: 'under' }, left, h('div', { class: 'push' }), slower, speed, faster), whole);
+    const done = h('b');
+    const climb = h('input', { type: 'checkbox', onchange: (e) => { settings.climb = e.target.checked; climbed = 0; store.set('settings', settings); } });
+    climb.checked = settings.climb;
+    const backButton = h('button', { class: 'big', onclick: () => move(-1) }, icon('back'), 'Back');
+    const startButton = h('button', { class: 'big go', onclick: () => (playing ? pause() : start()) });
+    const nextButton = h('button', { class: 'big', onclick: () => move(1) }, 'Next', icon('next'));
+    const dialog = h(
+      'dialog',
+      { class: 'look speed-read', 'aria-label': 'Speed read' },
+      h(
+        'header',
+        {},
+        h(
+          'div',
+          { class: 'row' },
+          h('div', { class: 'title' }, source.title),
+          h('div', { class: 'push' }),
+          quiet('card', 'Focus mode', () => switchTo('focus', settings, lines[at].start, source)),
+          location.protocol !== 'chrome-extension:' && quiet('page', 'Read on the page', () => switchTo('page', settings, lines[at].start)),
+          quiet('close', 'Close', () => close())
+        ),
+        h('div', { class: 'track' }, h('i', {}, done))
+      ),
+      words,
+      h('footer', {}, h('label', { class: 'check' }, climb, 'Speed up as I go'), h('div', { class: 'controls' }, backButton, startButton, nextButton))
+    );
+    dialog.dataset.theme = settings.theme;
+    dialog.dataset.font = settings.font;
+    dialog.dataset.spacing = settings.spacing;
+    dialog.style.setProperty('--size', `${settings.size}px`);
+    shadow.append(dialog);
+
+    // Puts the red letter exactly on the mark. Words too long for the screen are made smaller.
+    function drawWord() {
+      [before.textContent, hit.textContent, after.textContent] = aroundFocus(lines[at].words[w]);
+      flash.style.transform = 'none';
+      const box = flash.getBoundingClientRect();
+      const letter = hit.getBoundingClientRect();
+      const mark = box.left - lane.getBoundingClientRect().left;
+      const middle = letter.left + letter.width / 2 - box.left;
+      const fit = Math.min(1, (mark - 12) / middle, (lane.clientWidth - mark - 12) / (box.width - middle));
+      flash.style.transformOrigin = `${middle}px 50%`;
+      flash.style.transform = `translate(${-middle}px, -50%) scale(${fit})`;
+    }
+
+    function drawRest() {
+      const read = lines[at].before + (finished ? lines[at].words.length : w);
+      const minutes = Math.ceil((total - read) / wpm);
+      dialog.classList.toggle('playing', playing);
+      done.style.width = `${(read / total) * 100}%`;
+      left.textContent = finished ? 'You finished.' : minutes < 2 ? 'About a minute left' : `About ${minutes} minutes left`;
+      speed.textContent = `${wpm} wpm`;
+      slower.disabled = wpm <= SLOWEST;
+      faster.disabled = wpm >= FASTEST;
+      startButton.replaceChildren(icon(playing ? 'pause' : 'play'), playing ? 'Pause' : finished ? 'Start over' : 'Start');
+      backButton.disabled = at === 0 && w === 0;
+      nextButton.disabled = at === lines.length - 1;
+      if (playing) return;
+      whole.replaceChildren(...lines[at].words.flatMap((word, i) => [h('span', { class: i === w ? 'w on' : 'w' }, word), ' ']));
+      whole.scrollTop = whole.children[w].offsetTop - whole.offsetTop - whole.clientHeight / 2; // long sentences: keep your word in view
+    }
+
+    function setSpeed(by) {
+      wpm = Math.min(FASTEST, Math.max(SLOWEST, wpm + by));
+      settings.wpm = wpm;
+      climbed = 0;
+      store.set('settings', settings);
+      drawRest();
+    }
+
+    function remember() {
+      if (!source.place) return;
+      if (at === 0 || finished) delete places[source.place];
+      else places[source.place] = { word: lines[at].start, when: Date.now() };
+      savePlaces(places);
+    }
+
+    function pause() {
+      run += 1;
+      playing = false;
+      drawRest();
+    }
+
+    // Starts at the beginning of the sentence, so you never come back halfway through one.
+    function start() {
+      run += 1;
+      const mine = run;
+      if (finished) at = 0;
+      finished = false;
+      playing = true;
+      w = 0;
+      let due = performance.now() + 500; // a moment to settle your eyes on the first word
+      const show = () => {
+        drawWord();
+        const { words: said } = lines[at];
+        const wait = ((60000 / wpm) * holdFor(said[w], w === said.length - 1)) / usual;
+        due = Math.max(due, performance.now() - 50) + wait;
+        climbed += wait;
+        if (settings.climb && climbed >= CLIMB_EVERY && wpm < FASTEST) {
+          wpm = Math.min(FASTEST, wpm + 50);
+          climbed = 0;
+        }
+        drawRest();
+        setTimeout(step, Math.max(0, due - performance.now()));
+      };
+      const step = () => {
+        if (mine !== run) return;
+        if (w + 1 < lines[at].words.length) w += 1;
+        else if (at + 1 < lines.length) {
+          at += 1;
+          w = 0;
+          remember();
+        } else {
+          finished = true;
+          remember();
+          pause();
+          return;
+        }
+        show();
+      };
+      show();
+    }
+
+    // Back repeats this sentence first, then goes to the one before it.
+    function move(by) {
+      const repeat = by < 0 && (w > 2 || at === 0);
+      at = Math.min(lines.length - 1, Math.max(0, at + (repeat ? 0 : by)));
+      w = 0;
+      finished = false;
+      remember();
+      if (playing) start();
+      else {
+        drawWord();
+        drawRest();
+      }
+    }
+
+    dialog.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === ' ' && e.target.closest?.('button, input')) return;
+      const action = {
+        ' ': () => (playing ? pause() : start()),
+        ArrowLeft: () => move(-1),
+        ArrowRight: () => move(1),
+        ArrowUp: () => setSpeed(50),
+        ArrowDown: () => setSpeed(-50),
+        Escape: () => close(),
+      }[e.key];
+      if (!action) return;
+      e.preventDefault();
+      action();
+    });
+    for (const type of ['keyup', 'keypress']) dialog.addEventListener(type, (e) => e.stopPropagation());
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      close();
+    });
+    dialog.addEventListener('close', () => close());
+    // After a mouse click, give the keyboard back to the page so Space means start or pause.
+    dialog.addEventListener('click', (e) => { if (e.detail > 0) words.focus({ preventScroll: true }); });
+
+    const oldOverflow = document.documentElement.style.overflow;
+    const onHide = () => { if (document.hidden && playing) pause(); };
+    const onResize = () => drawWord();
+
+    function close() {
+      if (!app) return;
+      app = null;
+      run += 1;
+      document.removeEventListener('visibilitychange', onHide);
+      removeEventListener('resize', onResize);
+      removeEventListener('pagehide', close);
+      document.documentElement.style.overflow = oldOverflow;
+      if (dialog.open) dialog.close();
+      host.remove();
+    }
+
+    app = { close };
+    document.documentElement.append(host);
+    document.documentElement.style.overflow = 'hidden';
+    document.addEventListener('visibilitychange', onHide);
+    addEventListener('resize', onResize);
+    addEventListener('pagehide', close);
+    const word = startWord ?? places[source.place]?.word;
+    if (word) at = Math.max(0, lines.findLastIndex((line) => line.start <= word));
+    dialog.showModal();
+    words.focus({ preventScroll: true });
+    drawWord();
+    drawRest();
+  }
+
+  // ---------- Opening, closing and changing modes ----------
+
+  // Pass `source` to keep reading the same text, such as text you pasted or highlighted.
+  async function switchTo(mode, settings, word, source = readPage({ useSelection: false })) {
     settings.mode = mode;
     store.set('settings', settings);
     app?.close();
-    const source = readPage({ useSelection: false });
-    await (mode === 'page' ? openOnPage(source, word) : open(source, word));
+    await { focus: open, page: openOnPage, speed: openSpeedRead }[mode](source, word);
   }
 
   let opening = false;
@@ -1753,12 +2054,17 @@
     try {
       const mode = (await store.get('settings'))?.mode;
       if (mode === 'page') await openOnPage(readPage({ useSelection: false }));
-      else await open(readPage());
+      else await (mode === 'speed' ? openSpeedRead : open)(readPage());
     } finally {
       opening = false;
     }
   }
 
-  globalThis.__focusReader = { toggle, openText: (text) => open(readText(text)) };
+  async function openText(text) {
+    const mode = (await store.get('settings'))?.mode;
+    await (mode === 'speed' ? openSpeedRead : open)(readText(text));
+  }
+
+  globalThis.__focusReader = { toggle, openText };
   if (location.protocol !== 'chrome-extension:') toggle();
 })();
